@@ -1697,6 +1697,7 @@ class Game
                 hunters = [
                     pl.accessByJobTypeAll("Hunter")...,
                     pl.accessByJobTypeAll("MadHunter")...,
+                    pl.accessByJobTypeAll("FoxHunter")...,
                 ]
                 if hunters.some((x)-> x.flag == "hunting" && !x.target?)
                     # まだ選択していないハンターだ
@@ -2307,7 +2308,7 @@ class Game
         # まずハンターを列挙
         hunters = []
         for pl in @players
-            hunters.push (pl.accessByJobTypeAll "Hunter")..., (pl.accessByJobTypeAll "MadHunter")...
+            hunters.push (pl.accessByJobTypeAll "Hunter")..., (pl.accessByJobTypeAll "MadHunter")..., (pl.accessByJobTypeAll "FoxHunter")...
         # 能力発動中のもののみ残す
         hunters = hunters.filter (x)-> x.flag == "hunting"
         if hunters.length == 0
@@ -2353,7 +2354,7 @@ class Game
         clearTimeout @timerid
         hunters = []
         for pl in @players
-            hunters.push (pl.accessByJobTypeAll "Hunter")..., (pl.accessByJobTypeAll "MadHunter")...
+            hunters.push (pl.accessByJobTypeAll "Hunter")..., (pl.accessByJobTypeAll "MadHunter")..., (pl.accessByJobTypeAll "FoxHunter")...
         diers = []
         for pl in hunters
             if pl.flag == "hunting"
@@ -9387,7 +9388,7 @@ class Hunter extends Player
     hunterJobdone:(game)-> @flag != "hunting" || @target? || game.phase != Phase.hunter
     dying:(game, found)->
         super
-        unless found in ["gone-day", "gone-night"]
+        unless found in ["gone-day", "gone-night"] or (found == "foxsuicide" and @type == "FoxHunter")
             @target = null
             @setFlag "hunting"
     job:(game, playerid)->
@@ -9415,6 +9416,7 @@ class Hunter extends Player
                 hunters = [
                     (pl.accessByJobTypeAll "Hunter")...,
                     (pl.accessByJobTypeAll "MadHunter")...,
+                    (pl.accessByJobTypeAll "FoxHunter")...,
                 ]
                 return hunters.every (y)-> y.flag != "hunting"
             return result
@@ -9424,6 +9426,23 @@ class Hunter extends Player
 class MadHunter extends Hunter
     type:"MadHunter"
     team:"Werewolf"
+
+# 妖狐陣営のハンター
+class FoxHunter extends Hunter
+    type:"FoxHunter"
+    team:"Fox"
+    beforebury:(game)->
+        return false if @isPlayerDead game
+        # 妖狐が全員死んでいたら後追い
+        unless game.players.some((x)->!x.dead && x.isFox())
+            @die game, "foxsuicide"
+        return false
+    isPerfidiousVisible:->false
+    getVisibilityQuery:->
+        res = super
+        res.foxes = true
+        res.perfidious = true
+        res
 
 class MadCouple extends Player
     type:"MadCouple"
@@ -15379,6 +15398,7 @@ jobs=
     Twin:Twin
     Hunter:Hunter
     MadHunter:MadHunter
+    FoxHunter:FoxHunter
     MadCouple:MadCouple
     Emma:Emma
     EyesWolf:EyesWolf
@@ -15664,6 +15684,7 @@ jobStrength=
     Twin:16
     Hunter:20
     MadHunter:17
+    FoxHunter:17
     MadCouple:19
     Emma:17
     EyesWolf:70
@@ -16189,6 +16210,10 @@ module.exports.actions=(req,res,ss)->
                         joblist.category_Werewolf=1
                         frees--
 
+
+                # 妖狐がいない配役では狐ハンターを出さない
+                if Shared.game.categories.Fox.every((j)-> joblist[j]==0)
+                    exceptions.push "FoxHunter"
 
                 if safety.jingais || safety.jobs
                     # 狐が誰も居ないときは背徳は出ない
