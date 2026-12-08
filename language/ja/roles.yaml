@@ -217,6 +217,7 @@ jobname:
   Princess: 'プリンセス'
   LandmineGirl: '地雷少女'
   FoxHunter: '殉狐者'
+  Comrade: '共闘者'
   # Name of special subjobs.
   GameMaster: 'ゲームマスター'
   Helper: 'ヘルパー'
@@ -1077,6 +1078,10 @@ Duelist:
   # Become a enemy.
   become: '{{target}}は{{name}}との決闘に挑みます。'
 
+Comrade:
+  select: '{{name}}は{{target}}と共闘する運命を選びました。'
+  become: '{{target}}と{{name}}は盟友になりました。'
+
 MementoDisposer:
   select: '{{name}}は{{target}}の遺品を整理しました。'
   resultYes: '{{name}}が整理すると、{{target}}の遺品から凶器を発見しました。'
@@ -1223,6 +1228,12 @@ Enemy:
   name: '宿敵'
   # jobname of Enemy
   jobname: '宿敵（{{jobname}}）'
+
+SharedFoe:
+  # name for desc
+  name: '盟友'
+  # jobname of SharedFoe
+  jobname: '盟友（{{jobname}}）'
 
 LoreleiFamilia:
   name: 'ローレライのしもべ'

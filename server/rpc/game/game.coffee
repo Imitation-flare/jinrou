@@ -3284,6 +3284,8 @@ class Player
             r.Complex_sub=@sub?.serialize()
             r.Complex_type=@cmplType
             r.Complex_flag=@cmplFlag
+            if @cmplType == "SharedFoe"
+                r.Complex_targetIds = (@targetIds ? []).slice()
         r
     @unserialize:(obj, game)->
         unless obj?
@@ -3307,6 +3309,8 @@ class Player
         p.norevive=!!obj.norevive   # backward compatibility
         if p.isComplex()
             p.cmplFlag=obj.Complex_flag
+            if p.cmplType == "SharedFoe"
+                p.targetIds = (obj.Complex_targetIds ? []).slice()
         p
     # 汎用関数: Complexを再構築する（chain:Complexの列（上から））
     @reconstruct:(chain, base, game)->
@@ -3320,6 +3324,8 @@ class Player
             ###
             newpl.cmplFlag=cmpl.cmplFlag
             newpl.cmplId = cmpl.cmplId
+            if cmpl.cmplType == "SharedFoe"
+                newpl.targetIds = (cmpl.targetIds ? []).slice()
             base=newpl
         base
 
@@ -12227,6 +12233,79 @@ class Duelist extends Player
         game.splashjobinfo [mytop, pl]
         null
 
+class Comrade extends Player
+    type:"Comrade"
+    team:"Duel"
+    formType: FormType.required
+    constructor:->
+        super
+        @setTarget null
+    sunset:(game)->
+        unless @flag?
+            if @scapegoat
+                # 身代わりくんは共闘者にならない
+                @setFlag true
+                @setTarget ""
+            else
+                @setTarget null
+    sleeping:(game)->@flag || @target?
+    job:(game,playerid,query)->
+        if @target?
+            return game.i18n.t "error.common.alreadyUsed"
+        if @flag
+            return game.i18n.t "error.common.alreadyUsed"
+
+        pl=game.getPlayer playerid
+        unless pl?
+            return game.i18n.t "error.common.nonexistentPlayer"
+        if playerid==@id
+            return game.i18n.t "error.common.noSelectSelf"
+        if pl.scapegoat
+            return game.i18n.t "error.common.noScapegoat"
+        pl.touched game,@id
+
+        # 盟友成立前に人狼数を取得
+        wolfNumber = game.players.filter((x)->x.isWerewolf()).length
+
+        # 自分と相方以外を抽選候補にする
+        mytop = game.getPlayer @id
+        plpls = [mytop, pl]
+        candidates = game.players.filter (x)=>
+            x.id != @id && x.id != playerid
+
+        # ターゲット人数を決定
+        maxTargetNumber = Math.min wolfNumber, candidates.length
+        targetNumber = if maxTargetNumber > 0 then Math.floor(Math.random() * maxTargetNumber) + 1 else 0
+
+        # ランダム抽選
+        targets = (shuffle candidates).slice 0, targetNumber
+        targetIds = targets.map (x)->x.id
+
+        @setTarget playerid
+        @setFlag true
+
+        # 2人を盟友に変換
+        for x,i in plpls
+            newpl=Player.factory null, game, x,null,SharedFoe
+            x.transProfile newpl
+            x.transform game,newpl,true
+            newpl.cmplFlag=plpls[1-i].id
+            newpl.targetIds = targetIds.slice()
+
+        log=
+            mode:"skill"
+            to:@id
+            comment: game.i18n.t "roles:Comrade.select", {name: @name, target: pl.name}
+        splashlog game.id,game,log
+        log=
+            mode:"skill"
+            to:newpl.id
+            comment: game.i18n.t "roles:Comrade.become", {name: @name, target: pl.name}
+        splashlog game.id,game,log
+        # 2人とも更新する
+        game.splashjobinfo [mytop, pl]
+        null
+
 class MementoDisposer extends Forensic
     type:"MementoDisposer"
     midnight:(game)->
@@ -13447,19 +13526,6 @@ class Complex
     getMainJobDisp:(chemicalLeft)->@main.getMainJobDisp(chemicalLeft)
     midnightSort: 100
 
-# 霊能者の念殺護りの複合クラス - 念殺攻撃のみを防ぐ
-class GuardedByPsychic extends Complex
-    cmplType: "GuardedByPsychic"
-    checkDeathResistance:(game, found, from)->
-        guard = game.getPlayer @cmplFlag
-        unless found == "nekikill"
-            return super
-        guard.addGamelog game, "curseGuard", null, @id
-        true
-    sunrise:(game)->
-        @mcall game, @main.sunrise, game
-        @sub?.sunrise? game
-        @uncomplex game
 
     #@mainのやつを呼ぶ
     mcall:(game,method,args...)->
@@ -14930,6 +14996,48 @@ class Enemy extends Complex
         pl=game.getPlayer @cmplFlag
         return pl.dead
 
+class SharedFoe extends Complex
+    # cmplFlag: 相方のid
+    cmplType:"SharedFoe"
+    getTeam:-> "Duel"
+    getTeamDisp:-> "Duel"
+    getJobname:-> @game.i18n.t "roles:SharedFoe.jobname", {jobname: @main.getJobname()}
+    getJobDisp:-> @game.i18n.t "roles:SharedFoe.jobname", {jobname: @main.getJobDisp()}
+
+    makejobinfo:(game,result)->
+        @sub?.makejobinfo? game,result
+        @main.makejobinfo game,result
+        result.desc?.push {
+            name: game.i18n.t "roles:SharedFoe.name"
+            type:"SharedFoe"
+        }
+
+        sharedFoeInfos=[this,game.getPlayer(@cmplFlag)].filter((x)->x?.isCmplType("SharedFoe")).map (x)->
+            x.publicinfo()
+        if Array.isArray result.sharedFoes
+            result.sharedFoes=result.sharedFoes.concat sharedFoeInfos
+        else
+            result.sharedFoes=sharedFoeInfos
+
+        targetIds=@targetIds ? []
+        targets=targetIds.map (id)->game.getPlayer id
+        targets=targets.filter (pl)->pl?
+        targetInfos=targets.map (pl)->pl.publicinfo()
+        if Array.isArray result.sharedFoeTargets
+            result.sharedFoeTargets=result.sharedFoeTargets.concat targetInfos
+        else
+            result.sharedFoeTargets=targetInfos
+
+    isWinner:(game,team)->
+        unless libgame.checkAliveForJudgement(game,this)
+            return false
+        partner=game.getPlayer @cmplFlag
+        unless partner? && !partner.dead
+            return false
+        targetIds=@targetIds ? []
+        targets=targetIds.map (id)->game.getPlayer id
+        return targets.every (pl)->pl? && pl.dead
+
 #通訳されている（共鳴状態）
 class Interpreted extends Complex
     cmplType:"Interpreted"
@@ -15461,6 +15569,7 @@ jobs=
     BloodWolf:BloodWolf
     Reincarnator:Reincarnator
     Duelist:Duelist
+    Comrade:Comrade
     MementoDisposer:MementoDisposer
     Interpreter:Interpreter
     Hierarch:Hierarch
@@ -15549,6 +15658,7 @@ complexes=
     MoonPhilia:MoonPhilia
     Bonds:Bonds
     Enemy:Enemy
+    SharedFoe:SharedFoe
     Interpreted:Interpreted
     WomanAttracted:WomanAttracted
     NoGuarded:NoGuarded
@@ -15744,6 +15854,7 @@ jobStrength=
     BloodWolf:46
     Reincarnator:15
     Duelist:18
+    Comrade:18
     MementoDisposer:13
     Interpreter:15
     Hierarch:11

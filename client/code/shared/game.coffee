@@ -2,7 +2,7 @@ Shared=
     game:exports
 
 # 身代わりセーフティありのときの除外役職一覧
-exports.SAFETY_EXCLUDED_JOBS = SAFETY_EXCLUDED_JOBS = ["QueenSpectator","Princess","Spy2","Poisoner","Cat","Cupid","BloodyMary","Noble", "Lover", "Twin","Hunter","MadHunter","FoxHunter","Idol","SnowLover","Raven","LunaticLover","HooliganGuard","HooliganAttacker","SantaClaus","Hanami","Duelist","Hero","Elder"]
+exports.SAFETY_EXCLUDED_JOBS = SAFETY_EXCLUDED_JOBS = ["QueenSpectator","Princess","Spy2","Poisoner","Cat","Cupid","BloodyMary","Noble", "Lover", "Twin","Hunter","MadHunter","FoxHunter","Idol","SnowLover","Raven","LunaticLover","HooliganGuard","HooliganAttacker","SantaClaus","Hanami","Duelist","Comrade","Hero","Elder"]
 # ------ 役職一覧
 # 基本役職
 exports.jobs=["Human","Werewolf","Diviner","Psychic","Madman","Guard","Couple","Fox",
@@ -108,7 +108,8 @@ exports.jobs=["Human","Werewolf","Diviner","Psychic","Madman","Guard","Couple","
 "DecoyWolf","Hooligan","HomeComer","DragonKnight","Poet","Sacrifice",
 "Synesthete","Streamer","RemoteWorker","Disguised","Acrobat","Hanami",
 "ResidualHaunting",
-"OldGuard","FoxMatchmaker","LandmineGirl","FoxHunter",
+"OldGuard","FoxMatchmaker","LandmineGirl",
+"FoxHunter","Comrade",
 # 希望ヶ峰学園心理学科
 "SuperDiviner","SuperGuard","SuperFox"
 ]
@@ -136,7 +137,7 @@ exports.teams=teams=
     Cult:["CultLeader","Hierarch"]
     Raven:["Raven","Ascetic"]
     Hooligan:["Hooligan", "HooliganAttacker"]
-    Duel:["Duelist"]
+    Duel:["Duelist","Comrade"]
     Lorelei:["Lorelei"]
     Others:["Bat","Stalker","Doppleganger","Copier","Tanner","Teruteru","Thief","Hoodlum","QuantumPlayer","Shishimai","HooliganGuard","Amanojaku","DarkClown","DualPersonality","Oni","GoldOni","FrontOni","BackOni","ResidualHaunting","ButaOtoko"],
     Neet:["Neet"]
@@ -150,7 +151,7 @@ exports.categories=
     Fox:["Fox","TinyFox","XianFox","NightRabbit","Trickster","VariationFox","Actress","HimeFox","NineTailedFox","SuperFox","FoxMatchmaker"]
     Immoral:["Immoral","Blasphemy","Perfidious","Heretic","FoxHunter"]
     # sort by teams （恋人陣営、単独陣営、その他、変化系その他、変化系村人陣営）
-    Others:["Cupid","Lover","BadLady","Patissiere","SnowLover","LunaticLover","Devil","CultLeader","Hierarch","Vampire","Dracula","VampireClan","Raven","Ascetic","Hooligan","Lorelei","Bat","Tanner","Teruteru","Hoodlum","Shishimai","Amanojaku","DarkClown","Oni","GoldOni","Duelist","FrontOni","BackOni","ResidualHaunting","ButaOtoko"]
+    Others:["Cupid","Lover","BadLady","Patissiere","SnowLover","LunaticLover","Devil","CultLeader","Hierarch","Vampire","Dracula","VampireClan","Raven","Ascetic","Hooligan","Lorelei","Bat","Tanner","Teruteru","Hoodlum","Shishimai","Amanojaku","DarkClown","Oni","GoldOni","Duelist","FrontOni","BackOni","ResidualHaunting","ButaOtoko","Comrade"]
     Switching:["Stalker","Copier","Doppleganger","DualPersonality","OccultMania","Cursed","BloodyMary","Phantom","Thief","Dreamer"]
     # Special category for "no category"
     None:[
@@ -1176,6 +1177,8 @@ exports.jobinfo=
         color: "#ccaaac"
         Duelist:
             color: "#bbaa22"
+        Comrade:
+            color: "#d9d948"
     Lorelei:
         color: "#b51b70"
         Lorelei:
@@ -1990,6 +1993,12 @@ exports.jobinfos=[
     }
     {
         name:"enemies"
+    }
+    {
+        name:"sharedFoes"
+    }
+    {
+        name:"sharedFoeTargets"
     }
 ]
 
