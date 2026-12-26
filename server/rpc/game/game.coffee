@@ -307,28 +307,56 @@ ensureShortIds = (game, callback)->
                 callback null
 
 # ゲームオブジェクトを読み込む
+# 読み込み中の部屋ごとの待機コールバック。Game.unserialize はタイマーを
+# 開始するため、短ID同期（非同期）の間に別の呼び出しがキャッシュミスすると
+# 同じ対局の Game が複数生成され、タイマーが多重に走ってしまう。
+# 同じ部屋への並行ロードは1本の読み込みに相乗りさせる。
+loadingGames = {}
 loadGame = (roomid, ss, callback)->
     if games[roomid]?
         callback null, games[roomid]
-    else
-        M.games.findOne {id:roomid}, { logs: 0 }, (err,doc)=>
-            if err?
-                console.error err
-                callback err, null
-            else if !doc?
-                callback i18n.t("error.common.noSuchGame"), null
-            else if games[roomid]?
-                # prevents duplicate instantiation of Game
-                callback null, games[roomid]
-            else
+        return
+    if loadingGames[roomid]?
+        loadingGames[roomid].push callback
+        return
+    waiting = [callback]
+    loadingGames[roomid] = waiting
+    finishLoad = (err, game)->
+        # リーダーの完了時に、待機していた全呼び出しへ同じ結果を返す
+        return unless loadingGames[roomid] is waiting
+        delete loadingGames[roomid]
+        if err?
+            cb err, null for cb in waiting
+            return
+        games[roomid] = game
+        cb null, game for cb in waiting
+        return
+    M.games.findOne {id:roomid}, { logs: 0 }, (err,doc)=>
+        if err?
+            console.error err
+            finishLoad err, null
+        else if !doc?
+            finishLoad i18n.t("error.common.noSuchGame"), null
+        else if games[roomid]?
+            # 読み込み中に別経路（newGame）で生成済みならそれを共有する
+            finishLoad null, games[roomid]
+        else
+            try
                 game = Game.unserialize doc, ss
-                # 発言短ID（>>N 引用用）を整えてからゲームを使えるようにする
-                # （最初のログ配信・ログ取得より前に完了させる）
-                ensureShortIds game, (err)->
-                    if err?
-                        console.error err
-                    games[roomid] = game
-                    callback null, game
+            catch unserializeErr
+                console.error unserializeErr
+                finishLoad unserializeErr, null
+                return
+            # 発言短ID（>>N 引用用）を整えてからゲームを使えるようにする
+            # （最初のログ配信・ログ取得より前に完了させる）
+            ensureShortIds game, (err)->
+                if err?
+                    console.error err
+                finishLoad null, game
+                return
+            return
+        return
+    return
 #内部用
 module.exports=
     newGame: (room,ss, cb)->
@@ -2933,6 +2961,9 @@ class Game
             return false
     timer:(settime)->
         return if @finished
+        # 既に動いているカウントダウンがあれば止める（タイマーの多重化防止）
+        clearTimeout @timerid
+        @timerid = null
         func=null
         time=null
         mode=null   # なんのカウントか
