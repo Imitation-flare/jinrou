@@ -16721,9 +16721,9 @@ module.exports.actions=(req,res,ss)->
                     exceptions.push "Blasphemy"
                 else
                     # 人狼0は避ける最低限の調整
-                if countCategory("Werewolf") == 0
-                    joblist.category_Werewolf=1
-                    frees--
+                    if countCategory("Werewolf") == 0
+                        joblist.category_Werewolf=1
+                        frees--
 
                 # 妖狐がいない配役では狐ハンターを出さない
                 if Shared.game.categories.Fox.every((j)-> joblist[j]==0)
